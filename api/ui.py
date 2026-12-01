@@ -145,6 +145,8 @@ HOME_HTML = r"""<!doctype html>
     .legend-item { display: inline-flex; gap: 6px; align-items: center; color: #69768a; font-size: 10px; }
     .scatter-controls { display: flex; gap: 8px; }
     .scatter-controls select { max-width: 145px; height: 30px; border: 1px solid var(--line); border-radius: 6px; color: #526179; background: white; font-size: 10px; }
+    .chart.scatter { touch-action: none; cursor: grab; }
+    .chart.scatter:active { cursor: grabbing; }
     .profile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 16px; }
     .profile-card { border-top: 3px solid var(--blue); }
     .profile-card h3 { display: flex; justify-content: space-between; gap: 8px; }
@@ -240,7 +242,7 @@ HOME_HTML = r"""<!doctype html>
   </div>
   <script>
     "use strict";
-    const state = { page: "home", data: [], profiles: null, purpose: "", query: "", pageNumber: 1, scatterX: "Age", scatterY: "Credit amount" };
+    const state = { page: "home", data: [], profiles: null, purpose: "", query: "", pageNumber: 1, scatterX: "Age", scatterY: "Credit amount", scatterZ: "Duration", rotateX: -0.38, rotateY: 0.62, dragPoint: null };
     const colors = ["#315be8", "#0e9f91", "#e79a32", "#8756ce", "#dc5c70", "#54a3c7", "#7d9c43", "#d27638"];
     const pageNames = {home:"Beranda", explore:"Eksplorasi Data", clusters:"Hasil Clustering", predict:"Prediksi Nasabah Baru", about:"Tentang"};
     const page = document.getElementById("page");
@@ -380,10 +382,10 @@ HOME_HTML = r"""<!doctype html>
           </article>
         </div>
         <article class="card">
-          <div class="card-head"><div><h2>Peta sebaran nasabah</h2><div class="card-sub">Visualisasi dua fitur asli, warna menunjukkan cluster prediksi</div></div>
-            <div class="scatter-controls"><select id="scatter-x" aria-label="Sumbu horizontal">${options.map(value=>`<option ${value===state.scatterX?"selected":""}>${value}</option>`).join("")}</select><select id="scatter-y" aria-label="Sumbu vertikal">${options.map(value=>`<option ${value===state.scatterY?"selected":""}>${value}</option>`).join("")}</select></div>
+        <div class="card-head"><div><h2>Peta sebaran nasabah</h2><div class="card-sub">Visualisasi 3D interaktif · seret grafik untuk memutar</div></div>
+          <div class="scatter-controls"><select id="scatter-x" aria-label="Sumbu X">${options.map(value=>`<option ${value===state.scatterX?"selected":""}>${value}</option>`).join("")}</select><select id="scatter-y" aria-label="Sumbu Y">${options.map(value=>`<option ${value===state.scatterY?"selected":""}>${value}</option>`).join("")}</select><select id="scatter-z" aria-label="Sumbu Z">${options.map(value=>`<option ${value===state.scatterZ?"selected":""}>${value}</option>`).join("")}</select></div>
           </div>
-          <canvas id="scatter-chart" class="chart"></canvas><div class="legend">${profiles.map(item=>`<span class="legend-item"><span class="cluster-swatch" style="background:${clusterColor(item.cluster_id)}"></span>Cluster ${item.cluster_id} · ${esc(item.name)}</span>`).join("")}</div>
+        <canvas id="scatter-chart" class="chart scatter" aria-label="Grafik sebaran 3D interaktif"></canvas><div class="legend">${profiles.map(item=>`<span class="legend-item"><span class="cluster-swatch" style="background:${clusterColor(item.cluster_id)}"></span>Cluster ${item.cluster_id} · ${esc(item.name)}</span>`).join("")}</div>
         </article>
         <div class="grid profile-grid">${profiles.map(item=>`<article class="card profile-card" style="border-top-color:${clusterColor(item.cluster_id)}">
           <h3><span>${esc(item.name)}</span><span class="badge ${riskClass(item.risk_level)}">${esc(item.risk_level)}</span></h3>
@@ -487,21 +489,43 @@ HOME_HTML = r"""<!doctype html>
       const ctx=prepareCanvas(canvas),width=canvas.clientWidth,height=canvas.clientHeight;
       const xKey=document.getElementById("scatter-x")?.value||state.scatterX;
       const yKey=document.getElementById("scatter-y")?.value||state.scatterY;
-      const margin={left:47,right:12,top:12,bottom:32},chartW=width-margin.left-margin.right,chartH=height-margin.top-margin.bottom;
-      const points=state.data.map(row=>({x:Number(row[xKey]),y:Number(row[yKey]),cluster:Number(row.cluster_id)})).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y));
+      const zKey=document.getElementById("scatter-z")?.value||state.scatterZ;
+      const margin={left:44,right:16,top:16,bottom:27},chartW=width-margin.left-margin.right,chartH=height-margin.top-margin.bottom;
+      const points=state.data.map(row=>({x:Number(row[xKey]),y:Number(row[yKey]),z:Number(row[zKey]),cluster:Number(row.cluster_id)})).filter(point=>Number.isFinite(point.x)&&Number.isFinite(point.y)&&Number.isFinite(point.z));
       if(!points.length)return;
-      const xMin=Math.min(...points.map(point=>point.x)),xMax=Math.max(...points.map(point=>point.x));
-      const yMin=Math.min(...points.map(point=>point.y)),yMax=Math.max(...points.map(point=>point.y));
-      const xSpan=xMax-xMin||1,ySpan=yMax-yMin||1;
-      drawAxes(ctx,width,height,margin,chartW,chartH,1);
-      points.slice(0,800).forEach(point=>{
-        const x=margin.left+(point.x-xMin)/xSpan*chartW,y=margin.top+chartH-(point.y-yMin)/ySpan*chartH;
-        ctx.beginPath();ctx.fillStyle=clusterColor(point.cluster);ctx.globalAlpha=.58;ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();
+      const limits={};
+      [[xKey,"x"],[yKey,"y"],[zKey,"z"]].forEach(([key,axis])=>{
+        const values=points.map(point=>point[axis]);
+        limits[axis]={min:Math.min(...values),max:Math.max(...values)};
+        limits[axis].span=limits[axis].max-limits[axis].min||1;
+      });
+      const project=(x,y,z)=>{
+        const cosY=Math.cos(state.rotateY),sinY=Math.sin(state.rotateY);
+        const rotatedX=x*cosY-z*sinY,rotatedZ=x*sinY+z*cosY;
+        const cosX=Math.cos(state.rotateX),sinX=Math.sin(state.rotateX);
+        const rotatedY=y*cosX-rotatedZ*sinX,depth=y*sinX+rotatedZ*cosX;
+        const perspective=3.7/(3.7+depth);
+        return {x:margin.left+chartW/2+rotatedX*perspective*chartW*.42,y:margin.top+chartH/2-rotatedY*perspective*chartH*.42,depth};
+      };
+      const unit=(axis,value)=>((value-limits[axis].min)/limits[axis].span)*2-1;
+      const axisOrigin=project(-1,-1,-1);
+      const axisEnds=[
+        {label:xKey,point:project(1,-1,-1),color:"#8795aa"},
+        {label:yKey,point:project(-1,1,-1),color:"#8795aa"},
+        {label:zKey,point:project(-1,-1,1),color:"#8795aa"}
+      ];
+      ctx.lineWidth=1;
+      axisEnds.forEach(axis=>{
+        ctx.beginPath();ctx.strokeStyle="#cbd3df";ctx.moveTo(axisOrigin.x,axisOrigin.y);ctx.lineTo(axis.point.x,axis.point.y);ctx.stroke();
+        labelText(ctx,axis.label,axis.point.x,axis.point.y-6,"center");
+      });
+      points.map(point=>{
+        const position=project(unit("x",point.x),unit("y",point.y),unit("z",point.z));
+        return {...position,cluster:point.cluster};
+      }).sort((a,b)=>a.depth-b.depth).forEach(point=>{
+        ctx.beginPath();ctx.fillStyle=clusterColor(point.cluster);ctx.globalAlpha=.72;ctx.arc(point.x,point.y,3.1,0,Math.PI*2);ctx.fill();
       });
       ctx.globalAlpha=1;
-      labelText(ctx,number(xMin),margin.left,height-8,"left");labelText(ctx,number(xMax),width-margin.right,height-8,"right");
-      labelText(ctx,number(yMax),margin.left-7,margin.top+4,"right");
-      labelText(ctx,number(yMin),margin.left-7,margin.top+chartH,"right");
     }
     function prepareCanvas(canvas) {
       const ratio=window.devicePixelRatio||1,width=Math.max(canvas.clientWidth,260),height=Math.max(canvas.clientHeight,150);
@@ -540,11 +564,26 @@ HOME_HTML = r"""<!doctype html>
       if(event.target.closest("[data-page-back]")){state.pageNumber=Math.max(1,state.pageNumber-1);renderExplore();return;}
       if(event.target.closest("[data-page-next]")){state.pageNumber+=1;renderExplore();}
     });
+    document.addEventListener("pointerdown",event=>{
+      if(event.target.id!=="scatter-chart")return;
+      state.dragPoint={x:event.clientX,y:event.clientY};
+      event.target.setPointerCapture(event.pointerId);
+    });
+    document.addEventListener("pointermove",event=>{
+      if(!state.dragPoint||event.target.id!=="scatter-chart")return;
+      const deltaX=event.clientX-state.dragPoint.x,deltaY=event.clientY-state.dragPoint.y;
+      state.rotateY+=deltaX*.009;state.rotateX=Math.max(-1.35,Math.min(1.35,state.rotateX+deltaY*.009));
+      state.dragPoint={x:event.clientX,y:event.clientY};drawScatter();
+    });
+    document.addEventListener("pointerup",event=>{
+      if(event.target.id==="scatter-chart")state.dragPoint=null;
+    });
     document.addEventListener("change",event=>{
       if(event.target.id==="purpose-filter"){state.purpose=event.target.value;state.pageNumber=1;renderExplore();}
       if(event.target.id==="hist-feature"){drawHistogram("explore-chart",state.data.map(row=>Number(row[event.target.value])),16,"#0e9f91");renderSummary(event.target.value);}
       if(event.target.id==="scatter-x"){state.scatterX=event.target.value;drawScatter();}
       if(event.target.id==="scatter-y"){state.scatterY=event.target.value;drawScatter();}
+      if(event.target.id==="scatter-z"){state.scatterZ=event.target.value;drawScatter();}
     });
     let searchTimer;
     document.addEventListener("input",event=>{
