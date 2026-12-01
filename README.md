@@ -26,6 +26,9 @@ Streamlit tetap tersedia untuk aplikasi lokal karena Vercel tidak menjalankan
 server WebSocket Streamlit secara native. `requirements.txt` hanya berisi
 dependensi API yang dibutuhkan Vercel agar ukuran fungsi tetap kecil, sedangkan
 `requirements-local.txt` menambahkan dependensi antarmuka Streamlit lokal.
+Dashboard Vercel menyediakan navigasi, eksplorasi dataset, evaluasi dan profil
+cluster, prediksi nasabah, serta informasi proyek menggunakan UI responsif
+tanpa dependensi aset dari CDN.
 
 1. Instal CLI: `npm install -g vercel`
 2. Masuk: `vercel login`

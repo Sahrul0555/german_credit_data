@@ -5,7 +5,6 @@ __pycache__/
 .ipynb_checkpoints/
 app.py
 aturan.md
-data/
 notebook/
 german-credit-topikzulkarnain.ipynb
 requirements-local.txt

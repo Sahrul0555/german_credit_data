@@ -1,17 +1,23 @@
 """Serverless entry point untuk deployment Vercel."""
 
+from functools import lru_cache
+import json
 from pathlib import Path
 import sys
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+import pandas as pd
 
 
 BASE_DIR = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(BASE_DIR / "api"))
 sys.path.insert(0, str(BASE_DIR / "src"))
 
 from predict import ModelLoaderError, load_artifacts, predict_customer
+from preprocessing import load_credit_data, transform_features
+from ui import HOME_HTML
 
 
 app = FastAPI(title="Segmentasi Risiko Kredit Nasabah")
@@ -23,79 +29,29 @@ class CustomerInput(BaseModel):
     duration: float = Field(24, ge=1, le=120)
 
 
+@lru_cache(maxsize=1)
+def get_artifacts():
+    """Muat artefak sekali per instance serverless."""
+    return load_artifacts(BASE_DIR)
+
+
+@lru_cache(maxsize=1)
+def get_dataset() -> pd.DataFrame:
+    """Muat dataset bersih sekali per instance serverless."""
+    return load_credit_data(BASE_DIR / "data" / "german_credit_data.csv")
+
+
 @app.get("/", response_class=HTMLResponse)
 def home() -> HTMLResponse:
-    """Tampilkan antarmuka prediksi sederhana."""
-    html = """
-<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Segmentasi Risiko Kredit</title>
-  <style>
-    body { margin: 0; font-family: Arial, sans-serif; background: #f3f4f6; color: #111827; }
-    main { max-width: 680px; margin: 48px auto; padding: 24px; }
-    .card { background: white; border-radius: 12px; padding: 24px; box-shadow: 0 8px 24px rgba(0,0,0,.08); }
-    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-    label { display: block; font-weight: 700; margin-bottom: 6px; }
-    input, button { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; }
-    input { border: 1px solid #d1d5db; }
-    button { margin-top: 16px; border: 0; background: #2563eb; color: white; font-weight: 700; cursor: pointer; }
-    #result { margin-top: 18px; padding: 14px; background: #eff6ff; border-radius: 8px; }
-    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } main { margin: 12px auto; } }
-  </style>
-</head>
-<body>
-  <main>
-    <div class="card">
-      <h1>Segmentasi Risiko Kredit</h1>
-      <p>Masukkan karakteristik nasabah untuk memperoleh segmen K-Means.</p>
-      <div class="grid">
-        <div><label for="age">Usia</label><input id="age" type="number" value="35" min="18" max="100"></div>
-        <div><label for="amount">Jumlah kredit (DM)</label><input id="amount" type="number" value="3000" min="0" max="100000"></div>
-        <div><label for="duration">Durasi (bulan)</label><input id="duration" type="number" value="24" min="1" max="120"></div>
-      </div>
-      <button id="submit" onclick="predict()">Prediksi cluster</button>
-      <div id="result" hidden></div>
-    </div>
-  </main>
-  <script>
-    async function predict() {
-      const result = document.getElementById("result");
-      result.hidden = false;
-      result.textContent = "Memproses...";
-      const payload = {
-        age: Number(document.getElementById("age").value),
-        credit_amount: Number(document.getElementById("amount").value),
-        duration: Number(document.getElementById("duration").value)
-      };
-      const response = await fetch("/api/predict", {
-        method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify(payload)
-      });
-      const body = await response.json();
-      if (!response.ok) {
-        result.textContent = body.detail || "Prediksi gagal.";
-        return;
-      }
-      result.innerHTML = "<strong>Cluster " + body.cluster_id + ": " +
-        body.name + "</strong><br>Tingkat risiko: " + body.risk_level +
-        "<br>" + body.summary;
-    }
-  </script>
-</body>
-</html>
-"""
-    return HTMLResponse(html)
+    """Tampilkan dashboard interaktif."""
+    return HTMLResponse(HOME_HTML)
 
 
 @app.post("/api/predict")
 def predict(customer: CustomerInput) -> dict:
     """Jalankan prediksi dari artefak model."""
     try:
-        model, scaler, profiles = load_artifacts(BASE_DIR)
+        model, scaler, profiles = get_artifacts()
         return predict_customer(
             model,
             scaler,
@@ -114,7 +70,35 @@ def predict(customer: CustomerInput) -> dict:
 def profile() -> dict:
     """Kembalikan profil cluster."""
     try:
-        _, _, profiles = load_artifacts(BASE_DIR)
+        _, _, profiles = get_artifacts()
         return profiles
     except ModelLoaderError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
+
+
+@app.get("/api/data")
+def data_preview() -> dict:
+    """Kembalikan data yang dibutuhkan dashboard dan hasil cluster."""
+    try:
+        data = get_dataset()
+        model, scaler, _ = get_artifacts()
+        transformed = transform_features(data, scaler)
+        labels = model.predict(transformed)
+        records = data.copy()
+        records["cluster_id"] = labels.astype(int)
+        return {
+            "row_count": int(len(records)),
+            "records": json.loads(records.to_json(orient="records")),
+        }
+    except ModelLoaderError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except FileNotFoundError as error:
+        raise HTTPException(
+            status_code=503,
+            detail="Dataset tidak ditemukan pada deployment.",
+        ) from error
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Data dashboard gagal dimuat: {error}",
+        ) from error
