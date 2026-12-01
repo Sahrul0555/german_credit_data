@@ -5,7 +5,7 @@ Aplikasi Streamlit untuk mengelompokkan nasabah menggunakan K-Means.
 ## Jalankan lokal
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-local.txt
 streamlit run app.py
 ```
 
@@ -23,7 +23,9 @@ Dataset German Credit berisi 1000 baris dan ditempatkan di
 
 Deployment Vercel menggunakan entry point serverless FastAPI di `api/index.py`.
 Streamlit tetap tersedia untuk aplikasi lokal karena Vercel tidak menjalankan
-server WebSocket Streamlit secara native.
+server WebSocket Streamlit secara native. `requirements.txt` hanya berisi
+dependensi API yang dibutuhkan Vercel agar ukuran fungsi tetap kecil, sedangkan
+`requirements-local.txt` menambahkan dependensi antarmuka Streamlit lokal.
 
 1. Instal CLI: `npm install -g vercel`
 2. Masuk: `vercel login`

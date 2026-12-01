@@ -1,0 +1,13 @@
+.git/
+.vscode/
+.streamlit/
+__pycache__/
+.ipynb_checkpoints/
+app.py
+aturan.md
+data/
+notebook/
+german-credit-topikzulkarnain.ipynb
+requirements-local.txt
+src/plots.py
+src/train_model.py
