@@ -1,0 +1,139 @@
+{
+  "selected_k": 3,
+  "risk_rule": "Tinggi bila rata-rata kredit cluster >= 5000 DM atau durasi >= 36 bulan; sedang bila kredit >= 3000 DM atau durasi >= 24 bulan; selain itu rendah.",
+  "clusters": [
+    {
+      "cluster_id": 0,
+      "name": "Pinjaman kecil-singkat",
+      "risk_level": "Rendah",
+      "summary": "Rata-rata usia 29.9 tahun, kredit 1,650 DM, dan durasi 13.6 bulan.",
+      "size": 432,
+      "age_mean": 29.86,
+      "credit_amount_mean": 1650.19,
+      "duration_mean": 13.61,
+      "purpose_distribution": {
+        "radio/TV": 32.64,
+        "car": 30.32,
+        "furniture/equipment": 19.21,
+        "business": 7.18,
+        "education": 6.25,
+        "repairs": 2.08,
+        "domestic appliances": 1.85,
+        "vacation/others": 0.46
+      },
+      "housing_distribution": {
+        "own": 72.69,
+        "rent": 22.92,
+        "free": 4.4
+      },
+      "sex_distribution": {
+        "male": 62.27,
+        "female": 37.73
+      }
+    },
+    {
+      "cluster_id": 1,
+      "name": "Pinjaman besar-panjang",
+      "risk_level": "Tinggi",
+      "summary": "Rata-rata usia 33.3 tahun, kredit 5,613 DM, dan durasi 31.9 bulan.",
+      "size": 381,
+      "age_mean": 33.34,
+      "credit_amount_mean": 5612.56,
+      "duration_mean": 31.92,
+      "purpose_distribution": {
+        "car": 35.43,
+        "radio/TV": 22.57,
+        "furniture/equipment": 18.37,
+        "business": 14.44,
+        "education": 4.72,
+        "vacation/others": 2.1,
+        "repairs": 1.84,
+        "domestic appliances": 0.52
+      },
+      "housing_distribution": {
+        "own": 69.29,
+        "rent": 15.49,
+        "free": 15.22
+      },
+      "sex_distribution": {
+        "male": 73.49,
+        "female": 26.51
+      }
+    },
+    {
+      "cluster_id": 2,
+      "name": "Pinjaman kecil-singkat",
+      "risk_level": "Rendah",
+      "summary": "Rata-rata usia 53.2 tahun, kredit 2,246 DM, dan durasi 15.3 bulan.",
+      "size": 187,
+      "age_mean": 53.18,
+      "credit_amount_mean": 2245.93,
+      "duration_mean": 15.29,
+      "purpose_distribution": {
+        "car": 37.97,
+        "radio/TV": 28.34,
+        "furniture/equipment": 14.97,
+        "education": 7.49,
+        "business": 5.88,
+        "repairs": 3.21,
+        "vacation/others": 1.07,
+        "domestic appliances": 1.07
+      },
+      "housing_distribution": {
+        "own": 72.19,
+        "free": 16.58,
+        "rent": 11.23
+      },
+      "sex_distribution": {
+        "male": 75.4,
+        "female": 24.6
+      }
+    }
+  ],
+  "metrics": [
+    {
+      "k": 2,
+      "inertia": 1904.1835046671952,
+      "silhouette": 0.32349685385418164,
+      "davies_bouldin": 1.1955089911043493
+    },
+    {
+      "k": 3,
+      "inertia": 1394.6771828465357,
+      "silhouette": 0.3352909006294755,
+      "davies_bouldin": 1.050331668001926
+    },
+    {
+      "k": 4,
+      "inertia": 1147.2232398578471,
+      "silhouette": 0.28473503911213954,
+      "davies_bouldin": 1.099352455737813
+    },
+    {
+      "k": 5,
+      "inertia": 1001.5902427239073,
+      "silhouette": 0.280414855852055,
+      "davies_bouldin": 1.069051302958768
+    },
+    {
+      "k": 6,
+      "inertia": 904.1996446770418,
+      "silhouette": 0.2677968717633346,
+      "davies_bouldin": 1.142126350045223
+    },
+    {
+      "k": 7,
+      "inertia": 828.3065226066835,
+      "silhouette": 0.2687851659540205,
+      "davies_bouldin": 1.154613529031664
+    },
+    {
+      "k": 8,
+      "inertia": 759.1432448626102,
+      "silhouette": 0.26228786025706746,
+      "davies_bouldin": 1.0978942522589639
+    }
+  ],
+  "kmeans_silhouette": 0.335291,
+  "ward_silhouette": 0.263111
+}
